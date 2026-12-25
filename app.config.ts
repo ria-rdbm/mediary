@@ -2,6 +2,8 @@ import type { ExpoConfig } from 'expo/config';
 
 const googleIosUrlScheme = process.env.EXPO_PUBLIC_GOOGLE_IOS_URL_SCHEME;
 const BUNDLE_ID = 'nz.co.artifactai.mediary';
+// Not a secret; `eas init` can't write to a dynamic config, so it lives here.
+const EAS_PROJECT_ID = process.env.EAS_PROJECT_ID ?? '5066a548-8b48-48bd-8fe1-be43d39fe580';
 
 const config: ExpoConfig = {
   name: 'Mediary',
@@ -12,6 +14,11 @@ const config: ExpoConfig = {
   icon: './assets/icon.png',
   userInterfaceStyle: 'light',
   primaryColor: '#8BA893',
+  // OTA updates: a build only receives updates published with a matching
+  // fingerprint, so JS-only changes ship over the air and anything touching
+  // native code requires a new build.
+  runtimeVersion: { policy: 'fingerprint' },
+  updates: { url: `https://u.expo.dev/${EAS_PROJECT_ID}` },
   ios: {
     bundleIdentifier: BUNDLE_ID,
     supportsTablet: true,
@@ -72,8 +79,7 @@ const config: ExpoConfig = {
   },
   extra: {
     eas: {
-      // Not a secret; `eas init` can't write to a dynamic config, so it lives here.
-      projectId: process.env.EAS_PROJECT_ID ?? '5066a548-8b48-48bd-8fe1-be43d39fe580',
+      projectId: EAS_PROJECT_ID,
     },
   },
 };
