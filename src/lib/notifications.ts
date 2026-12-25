@@ -67,6 +67,15 @@ export async function cancelLocalNotification(notificationId: string | null | un
   }
 }
 
+/** Cancel every locally scheduled notification (used when the account changes). */
+export async function cancelAllLocalNotifications(): Promise<void> {
+  try {
+    await Notifications.cancelAllScheduledNotificationsAsync();
+  } catch {
+    // Nothing scheduled or module unavailable — safe to ignore.
+  }
+}
+
 export function addNotificationResponseListener(
   callback: (route: NotificationRoute) => void,
 ): { remove: () => void } {
