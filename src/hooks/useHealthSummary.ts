@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import * as healthSummaryService from '@/services/healthSummary';
+import { useQueryKey } from '@/hooks/useQueryKey';
 
 export function useHealthSummary(
   medicationIds: string[],
@@ -7,8 +8,9 @@ export function useHealthSummary(
   endDateKey: string,
   includeWeight: boolean,
 ) {
+  const key = useQueryKey();
   return useQuery({
-    queryKey: ['health-summary', medicationIds, startDateKey, endDateKey, includeWeight],
+    queryKey: key('health-summary', medicationIds, startDateKey, endDateKey, includeWeight),
     queryFn: () => healthSummaryService.fetchHealthSummary(medicationIds, startDateKey, endDateKey, includeWeight),
     enabled: medicationIds.length > 0,
   });
