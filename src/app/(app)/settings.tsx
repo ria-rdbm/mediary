@@ -15,6 +15,7 @@ import { hasNotificationPermission } from '@/lib/notifications';
 import { LEGAL_CONTACT_EMAIL } from '@/constants/legalContent';
 import { supabase } from '@/lib/supabase';
 import { resetRevenueCatIdentity } from '@/lib/revenuecat';
+import { GoogleSignin } from '@react-native-google-signin/google-signin';
 
 export default function SettingsScreen() {
   const { signOut } = useAuth();
@@ -45,6 +46,11 @@ export default function SettingsScreen() {
       // (scope: 'local' skips the now-pointless server-side revocation
       // call) — this triggers the auth listener to redirect to sign-in.
       resetRevenueCatIdentity();
+      try {
+        await GoogleSignin.signOut();
+      } catch {
+        // Not signed in with Google — fine.
+      }
       await supabase.auth.signOut({ scope: 'local' });
     } catch (err) {
       console.warn('Account deletion failed', err);

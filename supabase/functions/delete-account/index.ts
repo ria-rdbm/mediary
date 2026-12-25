@@ -6,9 +6,11 @@
 // best-effort revokes the user's Apple refresh token first (required by
 // Apple's Sign in with Apple guidelines) — a failure there is logged but
 // never blocks the actual deletion, since the account must always be
-// removable even if Apple's revoke endpoint is unreachable.
+// removable even if Apple's revoke endpoint is unreachable. The RevenueCat
+// customer record is deleted the same way when REVENUECAT_SECRET_API_KEY is set.
 //
 // Setup: supabase functions deploy delete-account
+//        supabase secrets set REVENUECAT_SECRET_API_KEY=sk_...   (optional)
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 import { create as createJwt, Header, Payload } from 'https://deno.land/x/djwt@v3.0.2/mod.ts';
 import { corsHeaders } from '../_shared/cors.ts';
@@ -78,6 +80,24 @@ Deno.serve(async (req) => {
     }
   } catch (err) {
     console.error('Apple token revocation failed (continuing with deletion)', err);
+  }
+
+  // Best-effort removal of the RevenueCat customer record (the app user id is
+  // the Supabase user id). Needs a RevenueCat *secret* API key; skipped when
+  // it is not configured. Never blocks deletion.
+  try {
+    const rcSecretKey = Deno.env.get('REVENUECAT_SECRET_API_KEY');
+    if (rcSecretKey) {
+      const rcResponse = await fetch(`https://api.revenuecat.com/v1/subscribers/${encodeURIComponent(userId)}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${rcSecretKey}` },
+      });
+      if (!rcResponse.ok && rcResponse.status !== 404) {
+        console.error('RevenueCat subscriber deletion failed', rcResponse.status);
+      }
+    }
+  } catch (err) {
+    console.error('RevenueCat subscriber deletion failed (continuing with deletion)', err);
   }
 
   const { error: deleteError } = await admin.auth.admin.deleteUser(userId);
