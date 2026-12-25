@@ -67,6 +67,18 @@ export async function cancelLocalNotification(notificationId: string | null | un
   }
 }
 
+/** Cancel every pending local notification and clear delivered ones from
+ * Notification Center. Used when the signed-in account changes so one
+ * user's reminders (with medication names) never reach the next user. */
+export async function cancelAllLocalNotifications(): Promise<void> {
+  try {
+    await Notifications.cancelAllScheduledNotificationsAsync();
+    await Notifications.dismissAllNotificationsAsync();
+  } catch (err) {
+    console.warn('Failed to clear local notifications', err);
+  }
+}
+
 export function addNotificationResponseListener(
   callback: (route: NotificationRoute) => void,
 ): { remove: () => void } {

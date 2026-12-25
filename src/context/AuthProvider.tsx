@@ -1,9 +1,11 @@
-import React, { createContext, useContext, useEffect, useMemo, useState, useCallback } from 'react';
+import React, { createContext, useContext, useEffect, useMemo, useRef, useState, useCallback } from 'react';
 import * as AppleAuthentication from 'expo-apple-authentication';
 import { GoogleSignin, isErrorWithCode, isSuccessResponse, statusCodes } from '@react-native-google-signin/google-signin';
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from '@/lib/supabase';
 import { configureRevenueCat, resetRevenueCatIdentity } from '@/lib/revenuecat';
+import { queryClient } from '@/lib/queryClient';
+import { cancelAllLocalNotifications } from '@/lib/notifications';
 import { exchangeAppleAuthorizationCode, startTrialIfNeeded } from '@/services/account';
 
 GoogleSignin.configure({
@@ -27,17 +29,29 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [status, setStatus] = useState<AuthStatus>('loading');
+  const lastUserIdRef = useRef<string | null>(null);
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => {
-      setSession(data.session);
-      setStatus(data.session ? 'signed_in' : 'signed_out');
-    });
-
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+    // Most query keys (['medications'], ['history'], ...) don't include the
+    // user id, and local reminders live on the device, not the account. So
+    // whenever the signed-in user goes away or changes (sign-out, account
+    // deletion, expired session, switching accounts), drop everything the
+    // previous user left behind before the next user's screens render.
+    const applySession = (nextSession: Session | null) => {
+      const nextUserId = nextSession?.user.id ?? null;
+      const previousUserId = lastUserIdRef.current;
+      lastUserIdRef.current = nextUserId;
+      if (previousUserId && previousUserId !== nextUserId) {
+        queryClient.clear();
+        void cancelAllLocalNotifications();
+      }
       setSession(nextSession);
       setStatus(nextSession ? 'signed_in' : 'signed_out');
-    });
+    };
+
+    supabase.auth.getSession().then(({ data }) => applySession(data.session));
+
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, nextSession) => applySession(nextSession));
 
     return () => listener.subscription.unsubscribe();
   }, []);
