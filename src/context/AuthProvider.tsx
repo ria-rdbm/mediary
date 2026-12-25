@@ -4,8 +4,6 @@ import { GoogleSignin, isErrorWithCode, isSuccessResponse, statusCodes } from '@
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from '@/lib/supabase';
 import { configureRevenueCat, resetRevenueCatIdentity } from '@/lib/revenuecat';
-import { queryClient } from '@/lib/queryClient';
-import { cancelAllLocalNotifications } from '@/lib/notifications';
 import { exchangeAppleAuthorizationCode, startTrialIfNeeded } from '@/services/account';
 
 GoogleSignin.configure({
@@ -31,26 +29,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [status, setStatus] = useState<AuthStatus>('loading');
 
   useEffect(() => {
-    let currentUserId: string | null = null;
-
     supabase.auth.getSession().then(({ data }) => {
-      currentUserId = data.session?.user.id ?? null;
       setSession(data.session);
       setStatus(data.session ? 'signed_in' : 'signed_out');
     });
 
     const { data: listener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
-      // Cached query data and scheduled local notifications belong to one
-      // account. Drop them whenever the signed-in user goes away or changes
-      // (sign out, account deletion, expired session, switching accounts) so
-      // the next account never sees the previous one's data or reminders.
-      const nextUserId = nextSession?.user.id ?? null;
-      if (currentUserId && nextUserId !== currentUserId) {
-        queryClient.clear();
-        void cancelAllLocalNotifications();
-      }
-      currentUserId = nextUserId;
-
       setSession(nextSession);
       setStatus(nextSession ? 'signed_in' : 'signed_out');
     });
